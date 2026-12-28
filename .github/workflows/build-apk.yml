@@ -21,6 +21,38 @@ jobs:
           if [ ! -d "android" ]; then
             flutter create --platforms=android --project-name pulsa_cashflow --org com.example.pulsacashflow .
           fi
+      - name: Patch Android SDK & Kotlin versions
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          import re
+
+          # 1. app/build.gradle & app/build.gradle.kts
+          for p in [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]:
+              if p.exists():
+                  s = p.read_text()
+                  s = re.sub(r"compileSdk\s*=?\s*\d+", "compileSdk = 35", s)
+                  s = re.sub(r"compileSdkVersion\s+\d+", "compileSdkVersion 35", s)
+                  s = re.sub(r"targetSdk\s*=?\s*\d+", "targetSdk = 35", s)
+                  s = re.sub(r"targetSdkVersion\s+\d+", "targetSdkVersion 35", s)
+                  p.write_text(s)
+
+          # 2. settings.gradle / settings.gradle.kts
+          for p in [Path("android/settings.gradle"), Path("android/settings.gradle.kts")]:
+              if p.exists():
+                  s = p.read_text()
+                  s = re.sub(r'(org\.jetbrains\.kotlin\.android["\']?\s+version\s+["\'])[^"\']+', r'\g<1>1.9.24', s)
+                  s = re.sub(r'(com\.android\.application["\']?\s+version\s+["\'])[^"\']+', r'\g<1>8.3.2', s)
+                  p.write_text(s)
+
+          # 3. build.gradle (Groovy fallback)
+          bg = Path("android/build.gradle")
+          if bg.exists():
+              s = bg.read_text()
+              s = re.sub(r"ext\.kotlin_version\s*=\s*['\"][^'\"]+['\"]", "ext.kotlin_version = '1.9.24'", s)
+              s = re.sub(r"com\.android\.tools\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:8.3.2", s)
+              bg.write_text(s)
+          EOF
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
