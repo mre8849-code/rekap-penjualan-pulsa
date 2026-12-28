@@ -27,6 +27,17 @@ jobs:
           from pathlib import Path
           import re
 
+          # 0. gradle-wrapper.properties
+          gw = Path("android/gradle/wrapper/gradle-wrapper.properties")
+          if gw.exists():
+              s = gw.read_text()
+              s = re.sub(
+                  r"distributionUrl=.*",
+                  r"distributionUrl=https\\://services.gradle.org/distributions/gradle-8.7-all.zip",
+                  s,
+              )
+              gw.write_text(s)
+
           # 1. app/build.gradle & app/build.gradle.kts
           for p in [Path("android/app/build.gradle"), Path("android/app/build.gradle.kts")]:
               if p.exists():
