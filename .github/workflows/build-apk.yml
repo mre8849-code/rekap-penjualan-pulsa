@@ -66,6 +66,11 @@ jobs:
               s = re.sub(r"com\.android\.tools\.build:gradle:[0-9.]+", "com.android.tools.build:gradle:8.3.2", s)
               bg.write_text(s)
           EOF
+      - name: Verify project structure
+        run: |
+          pwd
+          ls -la
+          ls -la lib
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
