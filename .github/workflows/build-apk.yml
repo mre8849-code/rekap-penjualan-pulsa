@@ -19,7 +19,9 @@ jobs:
       - name: Generate android project if missing
         run: |
           if [ ! -d "android" ]; then
-            flutter create --platforms=android --project-name pulsa_cashflow --org com.example.pulsacashflow .
+            mkdir -p /tmp/flutter_scaffold
+            flutter create --platforms=android --project-name pulsa_cashflow --org com.example.pulsacashflow /tmp/flutter_scaffold
+            cp -r /tmp/flutter_scaffold/android .
           fi
       - name: Patch Android SDK & Kotlin versions
         run: |
