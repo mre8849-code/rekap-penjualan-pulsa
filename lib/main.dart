@@ -323,7 +323,6 @@ class _TransactionsTabState extends State<TransactionsTab> {
             ListTile(
               leading: const Icon(Icons.edit),
               title: const Text('Edit Transaksi'),
-              onTap: () async {
                 Navigator.pop(sheetCtx);
                 await widget.onEditTx?.call(tx);
               },
@@ -408,7 +407,6 @@ class _TransactionsTabState extends State<TransactionsTab> {
                       },
                       child: Card(
                         child: ListTile(
-                          onTap: () => widget.onEditTx?.call(tx),
                           onTap: widget.onEditTx == null ? null : () => widget.onEditTx?.call(tx),
               title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text('${tx.txDate} • ${tx.accountId}'),
