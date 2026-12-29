@@ -457,12 +457,18 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
           DropdownButtonFormField<String>(
             value: _txType,
             items: const [
-              DropdownMenuItem(value: 'sale', child: Text('Jual Pulsa / Token')),
-              DropdownMenuItem(value: 'transfer_out', child: Text('Transfer Bank')),
-              DropdownMenuItem(value: 'cash_withdrawal', child: Text('Tarik Tunai')),
-              DropdownMenuItem(value: 'topup', child: Text('Top-up Saldo dari Laci')),
-            ],
-            onChanged: (v) => setState(() => _txType = v ?? 'sale'),
+                  DropdownMenuItem(value: 'pulsa', child: Text('Pulsa')),
+                  DropdownMenuItem(value: 'paket_data', child: Text('Paket data')),
+                  DropdownMenuItem(value: 'token_listrik', child: Text('Token Listrik')),
+                  DropdownMenuItem(value: 'tagihan_listrik', child: Text('Tagihan Listrik')),
+                  DropdownMenuItem(value: 'ewallet', child: Text('E-Walet')),
+                  DropdownMenuItem(value: 'transfer_bank', child: Text('Transfer Bank')),
+                  DropdownMenuItem(value: 'bpjs', child: Text('Bpjs')),
+                  DropdownMenuItem(value: 'tagihan_wifi', child: Text('Tagihan Wifi')),
+                  DropdownMenuItem(value: 'tarik_tunai', child: Text('Tarik Tunai')),
+                  DropdownMenuItem(value: 'bunga_seabank', child: Text('Bunga Seabank')),
+                ],
+            onChanged: (v) => setState(() => _txType = v ?? 'pulsa'),
             decoration: const InputDecoration(labelText: 'Jenis Transaksi'),
           ),
           TextField(controller: _titleCtrl, decoration: const InputDecoration(labelText: 'Keterangan (mis. Pulsa 5rb)')),
@@ -471,7 +477,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
             keyboardType: TextInputType.number,
             decoration: InputDecoration(labelText: isWithdraw ? 'Nominal Tarik Tunai (masuk saldo)' : 'Modal / Keluar (Rp)'),
           ),
-          if (_txType != 'topup')
+          if (_txType != 'bunga_seabank')
             TextField(
               controller: _bCtrl,
               keyboardType: TextInputType.number,

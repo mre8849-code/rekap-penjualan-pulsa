@@ -106,13 +106,26 @@ class CashflowRepository {
     int accountDelta;
     int cashDelta;
 
-    if (txType == 'cash_withdrawal') {
+    if (txType == 'tarik_tunai') {
       // Tarik tunai: saldo jalur bertambah nominal penuh, laci berkurang bersih (nominal - admin)
       final nominal = modalOrWithdraw;
       final admin = sellOrAdmin;
       accountDelta = nominal;
       cashDelta = -(nominal - admin);
       profit = admin;
+    } else if (txType == 'bunga_seabank') {
+      // Bunga SeaBank: saldo jalur bertambah, laci tidak berubah, laba masuk penuh
+      final bunga = modalOrWithdraw > 0 ? modalOrWithdraw : sellOrAdmin;
+      modalOut = 0;
+      sellIn = bunga;
+      accountDelta = bunga;
+      cashDelta = 0;
+      profit = bunga;
+    } else {
+      // Pulsa, Paket data, Token Listrik, Tagihan Listrik, E-Walet, Transfer Bank, Bpjs, Tagihan Wifi
+      accountDelta = -modalOut;
+      cashDelta = sellIn;
+      profit = sellIn - modalOut;
     } else if (txType == 'topup') {
       // Top-up saldo jalur dari laci
       accountDelta = modalOrWithdraw;
