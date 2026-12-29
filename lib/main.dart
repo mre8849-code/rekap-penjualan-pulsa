@@ -244,11 +244,15 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      KasirTab(onSimpanStruk: _handleSimpanStruk),
+      KasirTab(
+        onSimpanStruk: _handleSimpanStruk,
+        isCloudOk: _isCloudOk,
+        onSyncTap: _isSyncing ? null : () => _sinkronkanAntrean(),
+      ),
       RiwayatTab(riwayat: _riwayat),
       GrafikTab(riwayat: _riwayat),
       LabaTab(riwayat: _riwayat),
-      HargaTab(),
+      const HargaTab(),
     ];
 
     return Scaffold(
