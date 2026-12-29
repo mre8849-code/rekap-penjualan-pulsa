@@ -149,6 +149,65 @@ class CashflowRepository {
     await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
   }
 
+  Future<void> updateTransaction({
+    required int id,
+    required String txDate,
+    required String title,
+    required String accountId,
+    required String txType,
+    required int modalOrWithdraw,
+    required int sellOrAdmin,
+    required String weekKey,
+  }) async {
+    final Database db = await _dbHelper.database;
+
+    int modalOut = modalOrWithdraw;
+    int sellIn = sellOrAdmin;
+    int profit;
+    int accountDelta;
+    int cashDelta;
+
+    if (txType == 'tarik_tunai') {
+      final nominal = modalOrWithdraw;
+      final admin = sellOrAdmin;
+      accountDelta = nominal;
+      cashDelta = -(nominal - admin);
+      profit = admin;
+    } else if (txType == 'bunga_seabank') {
+      final bunga = modalOrWithdraw > 0 ? modalOrWithdraw : sellOrAdmin;
+      modalOut = 0;
+      sellIn = bunga;
+      accountDelta = bunga;
+      cashDelta = 0;
+      profit = bunga;
+    } else {
+      accountDelta = -modalOut;
+      cashDelta = sellIn;
+      profit = sellIn - modalOut;
+    }
+
+    final item = TxItem(
+      id: id,
+      txDate: txDate,
+      title: title,
+      accountId: accountId,
+      txType: txType,
+      modalOut: modalOut,
+      sellIn: sellIn,
+      profit: profit,
+      accountDelta: accountDelta,
+      cashDelta: cashDelta,
+      weekKey: weekKey,
+    );
+
+    await db.update(
+      'transactions',
+      item.toMap(),
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   Future<void> updateOpeningBalance(String accountId, int newOpening) async {
     final Database db = await _dbHelper.database;
     await db.update(
