@@ -107,7 +107,7 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
     }
 
     final client = Supabase.instance.client;
-    final sisa = >[];
+    final sisa = <Map<String, dynamic>>[];
     bool semuaBerhasil = true;
 
     for (final item in _antreanPending) {
