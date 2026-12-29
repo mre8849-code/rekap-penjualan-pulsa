@@ -3,10 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'screens/kasir_tab.dart';
-import 'screens/riwayat_tab.dart';
-import 'screens/grafik_tab.dart';
-import 'screens/laba_tab.dart';
-import 'screens/harga_tab.dart';
 
 const String _supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const String _supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
@@ -245,14 +241,18 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
   Widget build(BuildContext context) {
     final pages = [
       KasirTab(
-        onSimpanStruk: _handleSimpanStruk,
         isCloudOk: _isCloudOk,
-        onSyncTap: _isSyncing ? null : () => _sinkronkanAntrean(),
+        onSyncTap: () {
+          if (!_isSyncing) {
+            _sinkronkanAntrean();
+          }
+        },
+        onSimpanStruk: _handleSimpanStruk,
       ),
-      RiwayatTab(riwayat: _riwayat),
-      GrafikTab(riwayat: _riwayat),
-      LabaTab(riwayat: _riwayat),
-      const HargaTab(),
+      _TabPlaceholder(judul: 'Riwayat', riwayat: _riwayat),
+      _TabPlaceholder(judul: 'Grafik', riwayat: _riwayat),
+      _TabPlaceholder(judul: 'Laba', riwayat: _riwayat),
+      _TabPlaceholder(judul: 'Harga', riwayat: _riwayat),
     ];
 
     return Scaffold(
@@ -300,6 +300,19 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
           NavigationDestination(icon: Icon(Icons.sell), label: 'Harga'),
         ],
       ),
+    );
+  }
+}
+
+class _TabPlaceholder extends StatelessWidget {
+  final String judul;
+  final List> riwayat;
+  const _TabPlaceholder({required this.judul, required this.riwayat});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Text('$judul (${riwayat.length} transaksi)'),
     );
   }
 }
