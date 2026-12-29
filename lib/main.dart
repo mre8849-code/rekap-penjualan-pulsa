@@ -71,8 +71,8 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
   int _tabIndex = 0;
   bool _isCloudOk = false;
   bool _isSyncing = false;
-  List> _riwayat = [];
-  List> _antreanPending = [];
+  List<Map<String, dynamic>> _riwayat = [];
+  List<Map<String, dynamic>> _antreanPending = [];
 
   @override
   void initState() {
@@ -85,7 +85,7 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
     final histList = prefs.getStringList(_historyKey) ?? [];
     final queueList = prefs.getStringList(_queueKey) ?? [];
 
-    final loadedHist = >[];
+    final loadedHist = <Map<String, dynamic>>[];
     for (final raw in histList) {
       try {
         final decoded = jsonDecode(raw);
@@ -95,7 +95,7 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
       } catch (_) {}
     }
 
-    final loadedQueue = >[];
+    final loadedQueue = <Map<String, dynamic>>[];
     for (final raw in queueList) {
       try {
         final decoded = jsonDecode(raw);
@@ -157,7 +157,7 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
     setState(() => _isSyncing = true);
 
     final client = Supabase.instance.client;
-    final sisa = >[];
+    final sisa = <Map<String, dynamic>>[];
     bool semuaBerhasil = true;
     String lastErr = '';
 
@@ -306,7 +306,7 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
 
 class _TabPlaceholder extends StatelessWidget {
   final String judul;
-  final List> riwayat;
+  final List<Map<String, dynamic>> riwayat;
   const _TabPlaceholder({required this.judul, required this.riwayat});
 
   @override
