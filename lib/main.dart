@@ -122,13 +122,13 @@ class _MainShellState extends State<MainShell> {
     });
   }
 
-  Future<void> _openAddTxSheet() async {
-    final added = await showModalBottomSheet<bool>(
+  Future<void> _openTxSheet({TxItem? initialTx}) async {
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => AddTransactionSheet(repo: _repo),
+      builder: (_) => AddTransactionSheet(repo: _repo, initialTx: initialTx),
     );
-    if (added == true) {
+    if (saved == true) {
       await _reload();
     }
   }
@@ -140,8 +140,13 @@ class _MainShellState extends State<MainShell> {
     }
 
     final pages = [
-      HomeTab(summary: _summary!, onAddTx: _openAddTxSheet, onRefresh: _reload),
-      TransactionsTab(items: _txList, repo: _repo, onChanged: _reload),
+      HomeTab(summary: _summary!, onAddTx: () => _openTxSheet(), onRefresh: _reload),
+      TransactionsTab(
+        items: _txList,
+        repo: _repo,
+        onChanged: _reload,
+        onEditTx: (tx) => _openTxSheet(initialTx: tx),
+      ),
       AccountsTab(summary: _summary!, repo: _repo, onChanged: _reload),
       SavingsBackupTab(summary: _summary!, repo: _repo),
     ];
@@ -157,7 +162,7 @@ class _MainShellState extends State<MainShell> {
       ),
       body: pages[_tabIndex],
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAddTxSheet,
+        onPressed: () => _openTxSheet(),
         backgroundColor: const Color(0xFF1E3A5F),
         foregroundColor: Colors.white,
         icon: const Icon(Icons.add),
@@ -222,7 +227,6 @@ class HomeTab extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          // Sorotan mencolok untuk Uang Laci
           Card(
             color: const Color(0xFFFEF3C7),
             shape: RoundedRectangleBorder(
@@ -291,8 +295,46 @@ class TransactionsTab extends StatelessWidget {
   final List<TxItem> items;
   final CashflowRepository repo;
   final Future<void> Function() onChanged;
+  final Future<void> Function(TxItem tx) onEditTx;
 
-  const TransactionsTab({super.key, required this.items, required this.repo, required this.onChanged});
+  const TransactionsTab({
+    super.key,
+    required this.items,
+    required this.repo,
+    required this.onChanged,
+    required this.onEditTx,
+  });
+
+  Future<void> _showTxActions(BuildContext context, TxItem tx) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetCtx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit),
+              title: const Text('Edit Transaksi'),
+              onTap: () async {
+                Navigator.pop(sheetCtx);
+                await onEditTx(tx);
+              },
+            ),
+            if (tx.id != null)
+              ListTile(
+                leading: Icon(Icons.delete, color: Colors.red.shade700),
+                title: Text('Hapus Transaksi', style: TextStyle(color: Colors.red.shade700)),
+                onTap: () async {
+                  Navigator.pop(sheetCtx);
+                  await repo.deleteTransaction(tx.id!);
+                  await onChanged();
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -322,14 +364,29 @@ class TransactionsTab extends StatelessWidget {
           },
           child: Card(
             child: ListTile(
+              onTap: () => onEditTx(tx),
               title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text('${tx.txDate} • ${tx.accountId}'),
-              trailing: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('+${idrFormat.format(tx.profit)}', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-                  Text('Laci ${tx.cashDelta >= 0 ? '+' : ''}${idrFormat.format(tx.cashDelta)}', style: const TextStyle(fontSize: 12)),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('+${idrFormat.format(tx.profit)}', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                      Text('Laci ${tx.cashDelta >= 0 ? '+' : ''}${idrFormat.format(tx.cashDelta)}', style: const TextStyle(fontSize: 12)),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    tooltip: 'Edit',
+                    onPressed: () => onEditTx(tx),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.more_vert, size: 20),
+                    onPressed: () => _showTxActions(context, tx),
+                  ),
                 ],
               ),
             ),
@@ -420,28 +477,85 @@ class SavingsBackupTab extends StatelessWidget {
 
 class AddTransactionSheet extends StatefulWidget {
   final CashflowRepository repo;
-  const AddTransactionSheet({super.key, required this.repo});
+  final TxItem? initialTx;
+
+  const AddTransactionSheet({super.key, required this.repo, this.initialTx});
 
   @override
   State<AddTransactionSheet> createState() => _AddTransactionSheetState();
 }
 
 class _AddTransactionSheetState extends State<AddTransactionSheet> {
-  String _accountId = 'pojok_bayar';
-  String _txType = 'sale';
-  final _titleCtrl = TextEditingController();
-  final _aCtrl = TextEditingController();
-  final _bCtrl = TextEditingController();
+  static const _validAccounts = {'pojok_bayar', 'aemitra', 'brimo', 'seabank'};
+  static const _validTypes = {
+    'pulsa',
+    'paket_data',
+    'token_listrik',
+    'tagihan_listrik',
+    'ewallet',
+    'transfer_bank',
+    'bpjs',
+    'tagihan_wifi',
+    'tarik_tunai',
+    'bunga_seabank',
+  };
+
+  late String _accountId;
+  late String _txType;
+  late final TextEditingController _titleCtrl;
+  late final TextEditingController _aCtrl;
+  late final TextEditingController _bCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    final tx = widget.initialTx;
+    _accountId = (tx != null && _validAccounts.contains(tx.accountId)) ? tx.accountId : 'pojok_bayar';
+    _txType = (tx != null && _validTypes.contains(tx.txType)) ? tx.txType : 'pulsa';
+    _titleCtrl = TextEditingController(text: tx?.title ?? '');
+
+    if (tx == null) {
+      _aCtrl = TextEditingController();
+      _bCtrl = TextEditingController();
+    } else if (tx.txType == 'tarik_tunai') {
+      _aCtrl = TextEditingController(text: tx.accountDelta.abs().toString());
+      _bCtrl = TextEditingController(text: tx.profit.toString());
+    } else if (tx.txType == 'bunga_seabank') {
+      _aCtrl = TextEditingController(text: tx.sellIn.toString());
+      _bCtrl = TextEditingController();
+    } else {
+      _aCtrl = TextEditingController(text: tx.modalOut.toString());
+      _bCtrl = TextEditingController(text: tx.sellIn.toString());
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _aCtrl.dispose();
+    _bCtrl.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    final isEdit = widget.initialTx != null;
     final isWithdraw = _txType == 'tarik_tunai';
+
     return Padding(
-      padding: EdgeInsets.only(left: 16, right: 16, top: 16, bottom: MediaQuery.of(context).viewInsets.bottom + 16),
+      padding: EdgeInsets.only(
+        left: 16,
+        right: 16,
+        top: 16,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Input Transaksi Cepat', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(
+            isEdit ? 'Edit Transaksi' : 'Input Transaksi Cepat',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 10),
           DropdownButtonFormField<String>(
             value: _accountId,
@@ -457,25 +571,30 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
           DropdownButtonFormField<String>(
             value: _txType,
             items: const [
-                  DropdownMenuItem(value: 'pulsa', child: Text('Pulsa')),
-                  DropdownMenuItem(value: 'paket_data', child: Text('Paket data')),
-                  DropdownMenuItem(value: 'token_listrik', child: Text('Token Listrik')),
-                  DropdownMenuItem(value: 'tagihan_listrik', child: Text('Tagihan Listrik')),
-                  DropdownMenuItem(value: 'ewallet', child: Text('E-Walet')),
-                  DropdownMenuItem(value: 'transfer_bank', child: Text('Transfer Bank')),
-                  DropdownMenuItem(value: 'bpjs', child: Text('Bpjs')),
-                  DropdownMenuItem(value: 'tagihan_wifi', child: Text('Tagihan Wifi')),
-                  DropdownMenuItem(value: 'tarik_tunai', child: Text('Tarik Tunai')),
-                  DropdownMenuItem(value: 'bunga_seabank', child: Text('Bunga Seabank')),
-                ],
+              DropdownMenuItem(value: 'pulsa', child: Text('Pulsa')),
+              DropdownMenuItem(value: 'paket_data', child: Text('Paket data')),
+              DropdownMenuItem(value: 'token_listrik', child: Text('Token Listrik')),
+              DropdownMenuItem(value: 'tagihan_listrik', child: Text('Tagihan Listrik')),
+              DropdownMenuItem(value: 'ewallet', child: Text('E-Walet')),
+              DropdownMenuItem(value: 'transfer_bank', child: Text('Transfer Bank')),
+              DropdownMenuItem(value: 'bpjs', child: Text('Bpjs')),
+              DropdownMenuItem(value: 'tagihan_wifi', child: Text('Tagihan Wifi')),
+              DropdownMenuItem(value: 'tarik_tunai', child: Text('Tarik Tunai')),
+              DropdownMenuItem(value: 'bunga_seabank', child: Text('Bunga Seabank')),
+            ],
             onChanged: (v) => setState(() => _txType = v ?? 'pulsa'),
             decoration: const InputDecoration(labelText: 'Jenis Transaksi'),
           ),
-          TextField(controller: _titleCtrl, decoration: const InputDecoration(labelText: 'Keterangan (mis. Pulsa 5rb)')),
+          TextField(
+            controller: _titleCtrl,
+            decoration: const InputDecoration(labelText: 'Keterangan (mis. Pulsa 5rb)'),
+          ),
           TextField(
             controller: _aCtrl,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: isWithdraw ? 'Nominal Tarik Tunai (masuk saldo)' : 'Modal / Keluar (Rp)'),
+            decoration: InputDecoration(
+              labelText: isWithdraw ? 'Nominal Tarik Tunai (masuk saldo)' : 'Modal / Keluar (Rp)',
+            ),
           ),
           if (_txType != 'bunga_seabank')
             TextField(
@@ -491,20 +610,37 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
                 final a = int.tryParse(_aCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
                 final b = int.tryParse(_bCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
                 final now = DateTime.now();
-                final dateStr = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-                await widget.repo.insertTransaction(
-                  txDate: dateStr,
-                  title: _titleCtrl.text.trim().isEmpty ? 'Transaksi' : _titleCtrl.text.trim(),
-                  accountId: _accountId,
-                  txType: _txType,
-                  modalOrWithdraw: a,
-                  sellOrAdmin: b,
-                  weekKey: '2027-W01',
-                );
+                final defaultDate =
+                    '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+                final title = _titleCtrl.text.trim().isEmpty ? 'Transaksi' : _titleCtrl.text.trim();
+
+                if (isEdit) {
+                  final existing = widget.initialTx!;
+                  await widget.repo.updateTransaction(
+                    id: existing.id!,
+                    txDate: existing.txDate,
+                    title: title,
+                    accountId: _accountId,
+                    txType: _txType,
+                    modalOrWithdraw: a,
+                    sellOrAdmin: b,
+                    weekKey: existing.weekKey,
+                  );
+                } else {
+                  await widget.repo.insertTransaction(
+                    txDate: defaultDate,
+                    title: title,
+                    accountId: _accountId,
+                    txType: _txType,
+                    modalOrWithdraw: a,
+                    sellOrAdmin: b,
+                    weekKey: '2027-W01',
+                  );
+                }
                 if (!context.mounted) return;
                 Navigator.pop(context, true);
               },
-              child: const Text('Simpan Transaksi'),
+              child: Text(isEdit ? 'Simpan Perubahan' : 'Simpan Transaksi'),
             ),
           ),
         ],
