@@ -60,8 +60,8 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
 
   int _tabIndex = 0;
   bool _isCloudOk = false;
-  final List<Map<String, dynamic>> _riwayat = [];
-  final List<Map<String, dynamic>> _antreanPending = [];
+  List<Map<String, dynamic>> _riwayat = [];
+  List<Map<String, dynamic>> _antreanPending = [];
 
   @override
   void initState() {
@@ -92,11 +92,11 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
       _historyKey,
-  final List<Map<String, dynamic>> _riwayat = [];
+  List<Map<String, dynamic>> _riwayat = [];
     );
     await prefs.setStringList(
       _queueKey,
-  final List<Map<String, dynamic>> _antreanPending = [];
+  List<Map<String, dynamic>> _antreanPending = [];
     );
   }
 
