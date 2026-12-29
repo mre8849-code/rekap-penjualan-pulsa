@@ -126,6 +126,7 @@ class CashflowRepository {
       accountDelta = -modalOut;
       cashDelta = sellIn;
       profit = sellIn - modalOut;
+    }
 
     final item = TxItem(
       txDate: txDate,
@@ -185,5 +186,4 @@ class CashflowRepository {
 
     return file;
   }
-}
 }
