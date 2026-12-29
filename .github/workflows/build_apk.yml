@@ -16,7 +16,9 @@ jobs:
           channel: stable
 
       - name: Regenerate Android v2 project
-        run: flutter create --platforms=android --force --org com.example --project-name rekap_penjualan_pulsa .
+        run: |
+          rm -rf android
+          flutter create --platforms=android --org com.example --project-name rekap_penjualan_pulsa .
 
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
