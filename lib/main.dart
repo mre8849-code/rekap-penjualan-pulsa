@@ -106,10 +106,30 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
     final sisa = <Map<String, dynamic>>[];
     bool semuaBerhasil = true;
 
-    for (final item in _antreanPending) {
-      try {
-        final payload = Map<String, dynamic>.from(item)..remove('sync_status');
-        await client.from('transaksi').upsert(payload, onConflict: 'client_id');
+    String lastErr = '';
+      const allowedKeys = {
+        'client_id', 'mode', 'operator', 'produk',
+        'modal', 'harga_jual', 'laba', 'akun_server',
+        'pembayaran', 'tanggal',
+      };
+      for (final item in _antreanPending) {
+        try {
+          final payload = <String, dynamic>{
+            for (final e in item.entries)
+              if (allowedKeys.contains(e.key)) e.key: e.value,
+          };
+          final rawTgl = (payload['tanggal'] ?? '').toString().trim();
+          final parts = rawTgl.split('/');
+          if (parts.length == 3 && parts[0].length <= 2 && parts[2].length == 4) {
+            payload['tanggal'] =
+                '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}';
+          }
+          await client.from('transaksi').upsert(payload, onConflict: 'client_id');
+        } catch (e) {
+          lastErr = e.toString();
+          sisa.add(item);
+          semuaBerhasil = false;
+        }
       } catch (_) {
         sisa.add(item);
         semuaBerhasil = false;
@@ -128,7 +148,7 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
         content: Text(
           semuaBerhasil
               ? 'Sinkronisasi Supabase selesai.'
-              : 'Masih ada ${_antreanPending.length} transaksi pending.',
+              : 'Pending (${_antreanPending.length}): $lastErr',
         ),
       ),
     );
