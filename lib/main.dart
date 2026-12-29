@@ -295,6 +295,7 @@ class TransactionsTab extends StatefulWidget {
   final List<TxItem> items;
   final CashflowRepository repo;
   final Future<void> Function() onChanged;
+  final Future<void> Function(TxItem tx)? onEditTx;
   final Future<void> Function(TxItem tx) onEditTx;
 
   const TransactionsTab({
@@ -408,7 +409,8 @@ class _TransactionsTabState extends State<TransactionsTab> {
                       child: Card(
                         child: ListTile(
                           onTap: () => widget.onEditTx(tx),
-                          title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          onTap: onEditTx == null ? null : () => onEditTx!(tx),
+              title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text('${tx.txDate} • ${tx.accountId}'),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -447,6 +449,7 @@ class AccountsTab extends StatelessWidget {
   final CashflowSummary summary;
   final CashflowRepository repo;
   final Future<void> Function() onChanged;
+  final Future<void> Function(TxItem tx)? onEditTx;
 
   const AccountsTab({super.key, required this.summary, required this.repo, required this.onChanged});
 
