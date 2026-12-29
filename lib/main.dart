@@ -435,7 +435,7 @@ class _AddTransactionSheetState extends State<AddTransactionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isWithdraw = _txType == 'cash_withdrawal';
+    final isWithdraw = _txType == 'tarik_tunai';
     return Padding(
       padding: EdgeInsets.only(left: 16, right: 16, top: 16, bottom: MediaQuery.of(context).viewInsets.bottom + 16),
       child: Column(

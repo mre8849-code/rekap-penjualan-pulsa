@@ -126,17 +126,6 @@ class CashflowRepository {
       accountDelta = -modalOut;
       cashDelta = sellIn;
       profit = sellIn - modalOut;
-    } else if (txType == 'topup') {
-      // Top-up saldo jalur dari laci
-      accountDelta = modalOrWithdraw;
-      cashDelta = -modalOrWithdraw;
-      profit = 0;
-    } else {
-      // Penjualan pulsa/token/transfer bank
-      accountDelta = -modalOut;
-      cashDelta = sellIn;
-      profit = sellIn - modalOut;
-    }
 
     final item = TxItem(
       txDate: txDate,
