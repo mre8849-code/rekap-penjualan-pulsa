@@ -90,14 +90,10 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
 
   Future<void> _simpanDataLokal() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(
-      _historyKey,
-  List<Map<String, dynamic>> _riwayat = [];
-    );
-    await prefs.setStringList(
-      _queueKey,
-  List<Map<String, dynamic>> _antreanPending = [];
-    );
+    final histJson = _riwayat.map((e) => jsonEncode(e)).toList();
+    final queueJson = _antreanPending.map((e) => jsonEncode(e)).toList();
+    await prefs.setStringList(_historyKey, histJson);
+    await prefs.setStringList(_queueKey, queueJson);
   }
 
   Future<void> _sinkronkanAntrean() async {
