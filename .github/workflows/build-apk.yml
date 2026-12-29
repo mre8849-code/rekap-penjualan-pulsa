@@ -68,9 +68,16 @@ jobs:
           EOF
       - name: Verify project structure
         run: |
+          python3 - <<'EOF'
+          import os, shutil
+          for entry in os.listdir("."):
+              if entry.strip() == "lib" and entry != "lib":
+                  shutil.move(entry, "lib")
+          EOF
           pwd
           ls -la
           ls -la lib
+
       - run: flutter pub get
       - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
