@@ -21,7 +21,7 @@ jobs:
           if [ ! -d "android" ]; then
             mkdir -p /tmp/flutter_scaffold
             flutter create --platforms=android --project-name pulsa_cashflow --org com.example.pulsacashflow /tmp/flutter_scaffold
-            cp -r /tmp/flutter_scaffold/android
+            cp -r /tmp/flutter_scaffold/android .
           fi
       - name: Patch Android SDK & Kotlin versions
         run: |
