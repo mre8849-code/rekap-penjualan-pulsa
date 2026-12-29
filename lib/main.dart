@@ -103,38 +103,60 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
     }
 
     final client = Supabase.instance.client;
-    final sisa = <Map<String, dynamic>>[];
+    final sisa = >[];
     bool semuaBerhasil = true;
-
     String lastErr = '';
-      const allowedKeys = {
-        'client_id', 'mode', 'operator', 'produk',
-        'modal', 'harga_jual', 'laba', 'akun_server',
-        'pembayaran', 'tanggal',
-      };
-      for (final item in _antreanPending) {
-        try {
-          final payload = <String, dynamic>{
-            for (final e in item.entries)
-              if (allowedKeys.contains(e.key)) e.key: e.value,
-          };
-          final rawTgl = (payload['tanggal'] ?? '').toString().trim();
-          final parts = rawTgl.split('/');
-          if (parts.length == 3 && parts[0].length <= 2 && parts[2].length == 4) {
-            payload['tanggal'] =
-                '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}';
-          }
-          await client.from('transaksi').upsert(payload, onConflict: 'client_id');
-        } catch (e) {
-          lastErr = e.toString();
-          sisa.add(item);
-          semuaBerhasil = false;
+
+    const allowedKeys = {
+      'client_id',
+      'mode',
+      'operator',
+      'produk',
+      'modal',
+      'harga_jual',
+      'laba',
+      'akun_server',
+      'pembayaran',
+      'tanggal',
+    };
+
+    for (final item in _antreanPending) {
+      try {
+        final payload = <String, dynamic>{
+          for (final e in item.entries)
+            if (allowedKeys.contains(e.key)) e.key: e.value,
+        };
+        final rawTgl = (payload['tanggal'] ?? '').toString().trim();
+        final parts = rawTgl.split('/');
+        if (parts.length == 3 && parts[0].length <= 2 && parts[2].length == 4) {
+          payload['tanggal'] =
+              '${parts[2]}-${parts[1].padLeft(2, '0')}-${parts[0].padLeft(2, '0')}';
         }
-      } catch (_) {
+        await client.from('transaksi').upsert(payload, onConflict: 'client_id');
+      } catch (e) {
+        lastErr = e.toString();
         sisa.add(item);
         semuaBerhasil = false;
       }
     }
+
+    setState(() {
+      _antreanPending = sisa;
+      _isCloudOk = semuaBerhasil;
+    });
+    await _simpanDataLokal();
+
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          semuaBerhasil
+              ? 'Sinkronisasi Supabase selesai.'
+              : 'Pending (${_antreanPending.length}): $lastErr',
+        ),
+      ),
+    );
+  }
 
     setState(() {
       _antreanPending = sisa;
