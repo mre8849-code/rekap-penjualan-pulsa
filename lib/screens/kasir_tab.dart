@@ -1,20 +1,10 @@
 import 'package:flutter/material.dart';
 import '../models/kasir_produk.dart';
 
-enum ModeTransaksi {
-  pulsaToken('Pulsa & Token'),
-  nonPulsa('Non-Pulsa (Bebas)'),
-  tarikTunai('Tarik Tunai'),
-  pengeluaranLaci('Pengeluaran Laci');
-
-  final String label;
-  const ModeTransaksi(this.label);
-}
-
 class KasirTab extends StatefulWidget {
   final bool isCloudOk;
   final VoidCallback onSyncTap;
-  final void Function(Map<String, dynamic> payload) onSimpanStruk;
+  final Future<void> Function(Map<String, dynamic> payload) onSimpanStruk;
 
   const KasirTab({
     super.key,
@@ -28,55 +18,85 @@ class KasirTab extends StatefulWidget {
 }
 
 class _KasirTabState extends State<KasirTab> {
-  ModeTransaksi _mode = ModeTransaksi.pulsaToken;
-  String _operatorDipilih = 'Semua';
-  KasirProduk _produkDipilih = katalogAwal.first;
+  static const List<String> _modes = [
+    'Pulsa & Token',
+    'Non-Pulsa (Bebas)',
+    'Tarik Tunai',
+    'Pengeluaran Laci',
+  ];
 
-  String _akunServer = 'Pojok Bayar';
-  String _pembayaran = 'Cash (Uang Laci)';
-  DateTime _tanggal = DateTime.now();
-
-  final _tujuanCtrl = TextEditingController();
-  final _pembeliCtrl = TextEditingController();
-  final _nominalBebasCtrl = TextEditingController();
-  final _modalBebasCtrl = TextEditingController();
-
-  final List<String> _operators = const [
+  static const List<String> _operators = [
     'Semua',
     'Token PLN',
     'Telkomsel',
     'Indosat',
     'XL',
     'AXIS',
+    'Smartfren',
   ];
 
-  final List<String> _kanalServer = const [
+  static const List<String> _kanals = [
     'Pojok Bayar',
     'AeMitra',
     'BRImo',
     'SeaBank',
+    'myBCA',
+    'Cash (Uang Laci)',
   ];
 
-  final List<String> _metodeBayar = const [
+  static const List<String> _pembayaran = [
     'Cash (Uang Laci)',
     'QRIS',
-    'Transfer',
+    'Transfer Bank',
   ];
 
+  String _mode = _modes.first;
+  String _operator = _operators.first;
+  late KasirProduk _produkDipilih;
+  String _kanal = _kanals.first;
+  String _bayar = _pembayaran.first;
+  DateTime _tanggal = DateTime.now();
+
+  final TextEditingController _tujuanCtrl = TextEditingController();
+  final TextEditingController _pembeliCtrl = TextEditingController();
+  final TextEditingController _modalBebasCtrl = TextEditingController();
+  final TextEditingController _jualBebasCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _produkDipilih = daftarProdukKasir.first;
+  }
+
+  @override
+  void dispose() {
+    _tujuanCtrl.dispose();
+    _pembeliCtrl.dispose();
+    _modalBebasCtrl.dispose();
+    _jualBebasCtrl.dispose();
+    super.dispose();
+  }
+
   List<KasirProduk> get _produkTersaring {
-    if (_operatorDipilih == 'Semua') return katalogAwal;
-    final hasil = katalogAwal
-        .where((p) => p.operator.toLowerCase() == _operatorDipilih.toLowerCase())
-        .toList();
-    return hasil.isEmpty ? katalogAwal : hasil;
+    if (_operator == 'Semua') return daftarProdukKasir;
+    final hasil =
+        daftarProdukKasir.where((p) => p.operator == _operator).toList();
+    return hasil.isEmpty ? daftarProdukKasir : hasil;
+  }
+
+  int _parseRupiah(String text) {
+    final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+    return int.tryParse(digits) ?? 0;
   }
 
   String _formatRp(int angka) {
-    final s = angka.abs().toString().replaceAllMapped(
-      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
-      (m) => '${m[1]}.',
-    );
-    return angka < 0 ? '-Rp $s' : 'Rp $s';
+    final s = angka.toString();
+    final buf = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buf.write('.');
+      buf.write(s[i]);
+    }
+    return 'Rp ${buf.toString()}';
   }
 
   String _formatTanggal(DateTime d) {
@@ -85,74 +105,72 @@ class _KasirTabState extends State<KasirTab> {
     return '$dd/$mm/${d.year}';
   }
 
+  int get _modal {
+    if (_mode == 'Pulsa & Token') return _produkDipilih.modal;
+    return _parseRupiah(_modalBebasCtrl.text);
+  }
+
+  int get _hargaJual {
+    if (_mode == 'Pulsa & Token') return _produkDipilih.hargaJual;
+    if (_mode == 'Pengeluaran Laci') return 0;
+    return _parseRupiah(_jualBebasCtrl.text);
+  }
+
+  int get _laba {
+    if (_mode == 'Pengeluaran Laci') return -_modal;
+    return _hargaJual - _modal;
+  }
+
   Future<void> _pilihTanggal() async {
     final picked = await showDatePicker(
       context: context,
       initialDate: _tanggal,
-      firstDate: DateTime(2024),
-      lastDate: DateTime(2035),
+      firstDate: DateTime(2023),
+      lastDate: DateTime(2030),
     );
     if (picked != null) {
       setState(() => _tanggal = picked);
     }
   }
 
-  void _simpanDanBuatStruk() {
-    final isCatalog = _mode == ModeTransaksi.pulsaToken;
-    final modal = isCatalog
-        ? _produkDipilih.modal
-        : (int.tryParse(_modalBebasCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
-    final hargaJual = isCatalog
-        ? _produkDipilih.hargaJual
-        : (int.tryParse(_nominalBebasCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
+  Future<void> _simpanDanBuatStruk() async {
+    final namaProduk = _mode == 'Pulsa & Token'
+        ? '[${_produkDipilih.operator}] ${_produkDipilih.nama}'
+        : _mode;
 
     final payload = <String, dynamic>{
-      'mode': _mode.label,
-      'produk': isCatalog ? _produkDipilih.nama : _mode.label,
-      'modal': modal,
-      'harga_jual': hargaJual,
-      'laba': _mode == ModeTransaksi.pengeluaranLaci ? -hargaJual : (hargaJual - modal),
-      'akun_server': _akunServer,
-      'pembayaran': _pembayaran,
-      'tanggal': _tanggal.toIso8601String(),
-      'tujuan': _tujuanCtrl.text.trim(),
-      'keterangan': _pembeliCtrl.text.trim(),
-      'sync_status': widget.isCloudOk ? 'synced' : 'pending_offline',
+      'mode': _mode,
+      'operator': _mode == 'Pulsa & Token' ? _produkDipilih.operator : _mode,
+      'produk': namaProduk,
+      'modal': _modal,
+      'harga_jual': _hargaJual,
+      'laba': _laba,
+      'akun_server': _kanal,
+      'pembayaran': _bayar,
+      'tanggal': _tanggal.toIso8601String().split('T').first,
+      'sync_status': widget.isCloudOk ? 'SYNCED' : 'PENDING',
     };
 
-    widget.onSimpanStruk(payload);
-  }
-
-  @override
-  void dispose() {
-    _tujuanCtrl.dispose();
-    _pembeliCtrl.dispose();
-    _nominalBebasCtrl.dispose();
-    _modalBebasCtrl.dispose();
-    super.dispose();
+    await widget.onSimpanStruk(payload);
+    _tujuanCtrl.clear();
+    _pembeliCtrl.clear();
+    _modalBebasCtrl.clear();
+    _jualBebasCtrl.clear();
   }
 
   @override
   Widget build(BuildContext context) {
+    const navy = Color(0xFF16324F);
     final listProduk = _produkTersaring;
     if (!listProduk.contains(_produkDipilih)) {
       _produkDipilih = listProduk.first;
     }
 
-    final isCatalog = _mode == ModeTransaksi.pulsaToken;
-    final modal = isCatalog
-        ? _produkDipilih.modal
-        : (int.tryParse(_modalBebasCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
-    final jual = isCatalog
-        ? _produkDipilih.hargaJual
-        : (int.tryParse(_nominalBebasCtrl.text.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
-    final laba = _mode == ModeTransaksi.pengeluaranLaci ? -jual : (jual - modal);
-
     return Column(
       children: [
         Container(
-          color: const Color(0xFF16324F),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+          color: navy,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Row(
             children: [
               Expanded(
@@ -161,7 +179,11 @@ class _KasirTabState extends State<KasirTab> {
                   children: [
                     const Text(
                       'REKAP PENJUALAN PULSA',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
                     ),
                     Text(
                       _formatTanggal(_tanggal),
@@ -173,17 +195,23 @@ class _KasirTabState extends State<KasirTab> {
               IconButton(
                 onPressed: widget.onSyncTap,
                 icon: const Icon(Icons.sync, color: Colors.white),
-                tooltip: 'Sync',
+                tooltip: 'Sinkronkan',
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: widget.isCloudOk ? const Color(0xFF1F8A5B) : const Color(0xFFB45309),
+                  color: widget.isCloudOk
+                      ? const Color(0xFF1F8A5B)
+                      : const Color(0xFFC27803),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  widget.isCloudOk ? 'Cloud OK' : 'Offline',
-                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
+                  widget.isCloudOk ? 'Cloud OK' : 'Pending',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ],
@@ -191,173 +219,316 @@ class _KasirTabState extends State<KasirTab> {
         ),
         Expanded(
           child: ListView(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(12),
             children: [
-              GridView.count(
-                crossAxisCount: 2,
+              GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 2.7,
-                children: ModeTransaksi.values.map((m) {
-                  final active = m == _mode;
-                  final isDanger = m == ModeTransaksi.pengeluaranLaci;
-                  return ChoiceChip(
-                    label: Center(
-                      child: Text(
-                        m.label,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          color: active
-                              ? Colors.white
-                              : (isDanger ? const Color(0xFFDC2626) : const Color(0xFF1E293B)),
+                itemCount: _modes.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 3.25,
+                ),
+                itemBuilder: (_, i) {
+                  final m = _modes[i];
+                  final aktif = _mode == m;
+                  final isExpense = m == 'Pengeluaran Laci';
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => setState(() => _mode = m),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: aktif ? navy : Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: aktif ? navy : Colors.black26,
                         ),
                       ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (aktif) ...[
+                            const Icon(
+                              Icons.check_circle,
+                              color: Colors.white,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                          ],
+                          Flexible(
+                            child: Text(
+                              m,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: aktif
+                                    ? Colors.white
+                                    : (isExpense
+                                        ? const Color(0xFFD63031)
+                                        : Colors.black87),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    selected: active,
-                    selectedColor: isDanger ? const Color(0xFFDC2626) : const Color(0xFF16324F),
-                    onSelected: (_) => setState(() => _mode = m),
                   );
-                }).toList(),
+                },
               ),
-              if (isCatalog) ...[
-                const SizedBox(height: 14),
-                const Text('Pilih Operator', style: TextStyle(fontWeight: FontWeight.w600)),
+              if (_mode == 'Pulsa & Token') ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Pilih Operator',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                ),
                 const SizedBox(height: 6),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: _operators.map((op) {
-                      final selected = op == _operatorDipilih;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(op),
-                          selected: selected,
-                          selectedColor: const Color(0xFF16324F),
-                          labelStyle: TextStyle(color: selected ? Colors.white : Colors.black87),
-                          onSelected: (_) => setState(() => _operatorDipilih = op),
+                SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _operators.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 6),
+                    itemBuilder: (_, i) {
+                      final op = _operators[i];
+                      final selected = _operator == op;
+                      return ChoiceChip(
+                        label: Text(op, style: const TextStyle(fontSize: 12)),
+                        selected: selected,
+                        showCheckmark: false,
+                        selectedColor: navy,
+                        labelStyle: TextStyle(
+                          color: selected ? Colors.white : Colors.black87,
+                          fontWeight: FontWeight.w600,
                         ),
+                        onSelected: (_) => setState(() => _operator = op),
                       );
-                    }).toList(),
+                    },
                   ),
                 ),
-                const SizedBox(height: 12),
-                const Text('Pilih Nominal Pulsa / Token PLN', style: TextStyle(fontWeight: FontWeight.w600)),
+                const SizedBox(height: 10),
+                const Text(
+                  'Pilih Nominal Pulsa / Token PLN',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                ),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<KasirProduk>(
-                  initialValue: _produkDipilih,
-                  decoration: const InputDecoration(border: OutlineInputBorder()),
+                  value: _produkDipilih,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  ),
                   items: listProduk
-                      .map((p) => DropdownMenuItem(
-                            value: p,
-                            child: Text('${p.nama} — ${_formatRp(p.hargaJual)}'),
-                          ))
+                      .map(
+                        (p) => DropdownMenuItem(
+                          value: p,
+                          child: Text(
+                            '[${p.operator}] ${p.nama} — ${_formatRp(p.hargaJual)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13),
+                          ),
+                        ),
+                      )
                       .toList(),
-                  onChanged: (v) {
-                    if (v != null) setState(() => _produkDipilih = v);
+                  onChanged: (val) {
+                    if (val != null) setState(() => _produkDipilih = val);
                   },
                 ),
               ] else ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: _modalBebasCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Modal', border: OutlineInputBorder()),
                         onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: _mode == 'Pengeluaran Laci'
+                              ? 'Nominal Keluar'
+                              : 'Modal',
+                          border: const OutlineInputBorder(),
+                          isDense: true,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _nominalBebasCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Harga / Nominal', border: OutlineInputBorder()),
-                        onChanged: (_) => setState(() {}),
+                    if (_mode != 'Pengeluaran Laci') ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _jualBebasCtrl,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => setState(() {}),
+                          decoration: const InputDecoration(
+                            labelText: 'Harga Jual',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Row(
                 children: [
-                  Expanded(child: _metricBox('Modal', _formatRp(modal), const Color(0xFFF8FAFC), const Color(0xFF0F172A))),
-                  const SizedBox(width: 8),
-                  Expanded(child: _metricBox('Harga Jual', _formatRp(jual), const Color(0xFFF8FAFC), const Color(0xFF0F172A))),
-                  const SizedBox(width: 8),
-                  Expanded(child: _metricBox('Laba', _formatRp(laba), const Color(0xFFECFDF5), const Color(0xFF15803D))),
+                  Expanded(
+                    child: _metricBox(
+                      'Modal',
+                      _formatRp(_modal),
+                      const Color(0xFFF3F5F8),
+                      Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _metricBox(
+                      'Harga Jual',
+                      _formatRp(_hargaJual),
+                      const Color(0xFFF3F5F8),
+                      Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: _metricBox(
+                      'Laba',
+                      _formatRp(_laba),
+                      const Color(0xFFE7F6EE),
+                      const Color(0xFF1F8A5B),
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      initialValue: _akunServer,
-                      decoration: const InputDecoration(labelText: 'Akun Server / Modal', border: OutlineInputBorder()),
-                      items: _kanalServer.map((k) => DropdownMenuItem(value: k, child: Text(k))).toList(),
-                      onChanged: (v) => setState(() => _akunServer = v ?? _akunServer),
+                      value: _kanal,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Kanal Server',
+                        labelStyle: TextStyle(fontSize: 12),
+                        border: OutlineInputBorder(),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      items: _kanals
+                          .map(
+                            (k) => DropdownMenuItem(
+                              value: k,
+                              child: Text(
+                                k,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _kanal = v ?? _kanal),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      initialValue: _pembayaran,
-                      decoration: const InputDecoration(labelText: 'Pembayaran Pelanggan', border: OutlineInputBorder()),
-                      items: _metodeBayar.map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
-                      onChanged: (v) => setState(() => _pembayaran = v ?? _pembayaran),
+                      value: _bayar,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Pembayaran',
+                        labelStyle: TextStyle(fontSize: 12),
+                        border: OutlineInputBorder(),
+                        contentPadding:
+                            EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      items: _pembayaran
+                          .map(
+                            (b) => DropdownMenuItem(
+                              value: b,
+                              child: Text(
+                                b,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _bayar = v ?? _bayar),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                readOnly: true,
-                controller: TextEditingController(text: _formatTanggal(_tanggal)),
-                decoration: InputDecoration(
-                  labelText: 'Tanggal Transaksi',
-                  border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(onPressed: _pilihTanggal, icon: const Icon(Icons.calendar_today)),
-                ),
+              const SizedBox(height: 10),
+              InkWell(
                 onTap: _pilihTanggal,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Tanggal Transaksi',
+                    labelStyle: TextStyle(fontSize: 12),
+                    border: OutlineInputBorder(),
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    suffixIcon: Icon(Icons.calendar_today, size: 18),
+                  ),
+                  child: Text(
+                    _formatTanggal(_tanggal),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _tujuanCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'No. HP / ID Pelanggan (Opsional)',
+                        labelText: 'No. HP / ID Pelanggan',
+                        labelStyle: TextStyle(fontSize: 12),
                         border: OutlineInputBorder(),
+                        isDense: true,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       controller: _pembeliCtrl,
                       decoration: const InputDecoration(
-                        labelText: 'Nama Pembeli / Ket. (Opsional)',
+                        labelText: 'Nama Pembeli',
+                        labelStyle: TextStyle(fontSize: 12),
                         border: OutlineInputBorder(),
+                        isDense: true,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
               SizedBox(
-                height: 50,
+                height: 48,
                 child: FilledButton(
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1F8A5B)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF1F8A5B),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
                   onPressed: _simpanDanBuatStruk,
-                  child: const Text('SIMPAN & BUAT STRUK', style: TextStyle(fontWeight: FontWeight.bold)),
+                  child: const Text(
+                    'SIMPAN & BUAT STRUK',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
                 ),
               ),
             ],
@@ -369,13 +540,28 @@ class _KasirTabState extends State<KasirTab> {
 
   Widget _metricBox(String label, String value, Color bg, Color fg) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10)),
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: Column(
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+          Text(
+            label,
+            style: const TextStyle(fontSize: 11, color: Colors.black54),
+          ),
           const SizedBox(height: 2),
-          Text(value, style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: fg)),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: fg,
+            ),
+          ),
         ],
       ),
     );

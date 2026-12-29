@@ -108,7 +108,8 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
 
     for (final item in _antreanPending) {
       try {
-        await client.from('transaksi').insert(item);
+        final payload = Map<String, dynamic>.from(item)..remove('sync_status');
+        await client.from('transaksi').upsert(payload, onConflict: 'client_id');
       } catch (_) {
         sisa.add(item);
         semuaBerhasil = false;
