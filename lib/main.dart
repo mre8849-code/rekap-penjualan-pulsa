@@ -291,7 +291,7 @@ class HomeTab extends StatelessWidget {
   }
 }
 
-class TransactionsTab extends StatelessWidget {
+class TransactionsTab extends StatefulWidget {
   final List<TxItem> items;
   final CashflowRepository repo;
   final Future<void> Function() onChanged;
@@ -305,6 +305,13 @@ class TransactionsTab extends StatelessWidget {
     required this.onEditTx,
   });
 
+  @override
+  State<TransactionsTab> createState() => _TransactionsTabState();
+}
+
+class _TransactionsTabState extends State<TransactionsTab> {
+  String _selectedAccount = 'all';
+
   Future<void> _showTxActions(BuildContext context, TxItem tx) async {
     await showModalBottomSheet<void>(
       context: context,
@@ -317,7 +324,7 @@ class TransactionsTab extends StatelessWidget {
               title: const Text('Edit Transaksi'),
               onTap: () async {
                 Navigator.pop(sheetCtx);
-                await onEditTx(tx);
+                await widget.onEditTx(tx);
               },
             ),
             if (tx.id != null)
@@ -326,8 +333,8 @@ class TransactionsTab extends StatelessWidget {
                 title: Text('Hapus Transaksi', style: TextStyle(color: Colors.red.shade700)),
                 onTap: () async {
                   Navigator.pop(sheetCtx);
-                  await repo.deleteTransaction(tx.id!);
-                  await onChanged();
+                  await widget.repo.deleteTransaction(tx.id!);
+                  await widget.onChanged();
                 },
               ),
           ],
@@ -338,61 +345,100 @@ class TransactionsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (items.isEmpty) {
-      return const Center(child: Text('Belum ada transaksi tercatat.'));
-    }
-    return ListView.separated(
-      padding: const EdgeInsets.all(12),
-      itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (_, i) {
-        final tx = items[i];
-        return Dismissible(
-          key: ValueKey(tx.id ?? i),
-          direction: DismissDirection.endToStart,
-          background: Container(
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.only(right: 16),
-            color: Colors.red.shade700,
-            child: const Icon(Icons.delete, color: Colors.white),
-          ),
-          onDismissed: (_) async {
-            if (tx.id != null) {
-              await repo.deleteTransaction(tx.id!);
-              await onChanged();
-            }
-          },
-          child: Card(
-            child: ListTile(
-              onTap: () => onEditTx(tx),
-              title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-              subtitle: Text('${tx.txDate} • ${tx.accountId}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('+${idrFormat.format(tx.profit)}', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
-                      Text('Laci ${tx.cashDelta >= 0 ? '+' : ''}${idrFormat.format(tx.cashDelta)}', style: const TextStyle(fontSize: 12)),
-                    ],
+    final filtered = _selectedAccount == 'all'
+        ? widget.items
+        : widget.items.where((t) => t.accountId == _selectedAccount).toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  value: _selectedAccount,
+                  decoration: const InputDecoration(
+                    labelText: 'Filter Jalur',
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                    tooltip: 'Edit',
-                    onPressed: () => onEditTx(tx),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.more_vert, size: 20),
-                    onPressed: () => _showTxActions(context, tx),
-                  ),
-                ],
+                  items: const [
+                    DropdownMenuItem(value: 'all', child: Text('Semua Jalur')),
+                    DropdownMenuItem(value: 'pojok_bayar', child: Text('Pojok Bayar')),
+                    DropdownMenuItem(value: 'aemitra', child: Text('AeMitra')),
+                    DropdownMenuItem(value: 'brimo', child: Text('BRImo')),
+                    DropdownMenuItem(value: 'seabank', child: Text('SeaBank')),
+                    DropdownMenuItem(value: 'cash_drawer', child: Text('Uang Laci')),
+                  ],
+                  onChanged: (v) => setState(() => _selectedAccount = v ?? 'all'),
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Chip(label: Text('${filtered.length} tx')),
+            ],
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: filtered.isEmpty
+              ? const Center(child: Text('Belum ada transaksi pada jalur ini.'))
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 84),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (_, i) {
+                    final tx = filtered[i];
+                    return Dismissible(
+                      key: ValueKey(tx.id ?? i),
+                      direction: DismissDirection.endToStart,
+                      background: Container(
+                        alignment: Alignment.centerRight,
+                        padding: const EdgeInsets.only(right: 16),
+                        color: Colors.red.shade700,
+                        child: const Icon(Icons.delete, color: Colors.white),
+                      ),
+                      onDismissed: (_) async {
+                        if (tx.id != null) {
+                          await widget.repo.deleteTransaction(tx.id!);
+                          await widget.onChanged();
+                        }
+                      },
+                      child: Card(
+                        child: ListTile(
+                          onTap: () => widget.onEditTx(tx),
+                          title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: Text('${tx.txDate} • ${tx.accountId}'),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text('+${idrFormat.format(tx.profit)}', style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+                                  Text('Laci ${tx.cashDelta >= 0 ? '+' : ''}${idrFormat.format(tx.cashDelta)}', style: const TextStyle(fontSize: 12)),
+                                ],
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.edit_outlined, size: 20),
+                                tooltip: 'Edit',
+                                onPressed: () => widget.onEditTx(tx),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.more_vert, size: 20),
+                                onPressed: () => _showTxActions(context, tx),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
@@ -404,19 +450,72 @@ class AccountsTab extends StatelessWidget {
 
   const AccountsTab({super.key, required this.summary, required this.repo, required this.onChanged});
 
+  Future<void> _editOpeningDialog(BuildContext context, AccountBalance acc) async {
+    final ctrl = TextEditingController(text: acc.openingBalance.toString());
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Saldo Awal • ${acc.name}'),
+        content: TextField(
+          controller: ctrl,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Saldo Awal (Rp)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Simpan')),
+        ],
+      ),
+    );
+    if (saved == true) {
+      final parsed = int.tryParse(ctrl.text.replaceAll(RegExp(r'[^0-9-]'), '')) ?? acc.openingBalance;
+      await repo.updateOpeningBalance(acc.id, parsed);
+      await onChanged();
+    }
+    ctrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 84),
       children: [
         ...summary.accounts.map((acc) {
           final isCash = acc.id == 'cash_drawer';
           return Card(
             color: isCash ? const Color(0xFFFEF3C7) : null,
+            shape: isCash
+                ? RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: const BorderSide(color: Color(0xFFD97706), width: 1.5),
+                  )
+                : null,
             child: ListTile(
-              title: Text(acc.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+              onTap: () => _editOpeningDialog(context, acc),
+              title: Text(
+                acc.name,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: isCash ? const Color(0xFF92400E) : null,
+                ),
+              ),
               subtitle: Text('Awal: ${idrFormat.format(acc.openingBalance)}'),
-              trailing: Text(idrFormat.format(acc.currentBalance), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    idrFormat.format(acc.currentBalance),
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: isCash ? const Color(0xFF92400E) : null,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.edit_outlined, size: 18),
+                ],
+              ),
             ),
           );
         }),
