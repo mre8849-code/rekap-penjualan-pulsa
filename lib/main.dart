@@ -325,7 +325,7 @@ class _TransactionsTabState extends State<TransactionsTab> {
               title: const Text('Edit Transaksi'),
               onTap: () async {
                 Navigator.pop(sheetCtx);
-                await widget.onEditTx(tx);
+                await widget.onEditTx?.call(tx);
               },
             ),
             if (tx.id != null)
@@ -408,8 +408,8 @@ class _TransactionsTabState extends State<TransactionsTab> {
                       },
                       child: Card(
                         child: ListTile(
-                          onTap: () => widget.onEditTx(tx),
-                          onTap: onEditTx == null ? null : () => onEditTx!(tx),
+                          onTap: () => widget.onEditTx?.call(tx),
+                          onTap: widget.onEditTx == null ? null : () => widget.onEditTx?.call(tx),
               title: Text(tx.title, style: const TextStyle(fontWeight: FontWeight.w600)),
                           subtitle: Text('${tx.txDate} • ${tx.accountId}'),
                           trailing: Row(
@@ -426,7 +426,7 @@ class _TransactionsTabState extends State<TransactionsTab> {
                               IconButton(
                                 icon: const Icon(Icons.edit_outlined, size: 20),
                                 tooltip: 'Edit',
-                                onPressed: () => widget.onEditTx(tx),
+                                onPressed: () => widget.onEditTx?.call(tx),
                               ),
                               IconButton(
                                 icon: const Icon(Icons.more_vert, size: 20),
@@ -449,7 +449,6 @@ class AccountsTab extends StatelessWidget {
   final CashflowSummary summary;
   final CashflowRepository repo;
   final Future<void> Function() onChanged;
-  final Future<void> Function(TxItem tx)? onEditTx;
 
   const AccountsTab({super.key, required this.summary, required this.repo, required this.onChanged});
 
