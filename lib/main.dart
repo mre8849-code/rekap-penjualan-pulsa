@@ -202,7 +202,7 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
     );
   }
 
-      Future<void> _tarikRiwayatCloud(SupabaseClient client) async {
+      Future<String?> _tarikRiwayatCloud(SupabaseClient client) async {
       try {
         final rows = await client
             .from('transaksi')
@@ -233,7 +233,7 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
           final isPending = _antreanPending.any((p) => p['client_id'] == id);
           if (isPending || !byId.containsKey(id)) {
             byId[id] = {
-              ...byId[id] ?? {},
+              ...(byId[id] ?? <String, dynamic>{}),
               ...local,
               'tanggal': _normalizeTanggal(local['tanggal']),
               'sync_status': isPending ? 'Pending' : 'Cloud OK',
@@ -251,7 +251,10 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
           _riwayat = merged;
         });
         await _simpanDataLokal();
-      } catch (_) {}
+        return null;
+      } catch (e) {
+        return e.toString();
+      }
     }
 
     Future<void> _handleSimpanStruk(Map<String, dynamic> payload) async {
