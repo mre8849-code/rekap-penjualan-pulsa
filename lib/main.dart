@@ -246,7 +246,7 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
               .toString()
               .compareTo((a['tanggal'] ?? '').toString()));
 
-        if (!mounted) return;
+        if (!mounted) return null;
         setState(() {
           _riwayat = merged;
         });
