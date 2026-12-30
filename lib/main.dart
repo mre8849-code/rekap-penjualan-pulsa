@@ -78,6 +78,9 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
   void initState() {
     super.initState();
     _muatDataLokal();
+    if (widget.supabaseReady) {
+      Future.microtask(() => _tarikRiwayatCloud(Supabase.instance.client));
+    }
   }
 
   Future<void> _muatDataLokal() async {
@@ -199,7 +202,59 @@ class _BerandaKasirPageState extends State<BerandaKasirPage> {
     );
   }
 
-  Future<void> _handleSimpanStruk(Map<String, dynamic> payload) async {
+      Future<void> _tarikRiwayatCloud(SupabaseClient client) async {
+      try {
+        final rows = await client
+            .from('transaksi')
+            .select()
+            .order('tanggal', ascending: false);
+
+        final cloudList = (rows as List)
+            .whereType()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+
+        final byId = <String, Map<String, dynamic>>{};
+
+        for (final row in cloudList) {
+          final id = (row['client_id'] ?? '').toString().trim();
+          final key = id.isNotEmpty ? id : 'cloud-${row['id'] ?? row.hashCode}';
+          byId[key] = {
+            ...row,
+            'client_id': id.isNotEmpty ? id : key,
+            'tanggal': _normalizeTanggal(row['tanggal']),
+            'sync_status': 'Cloud OK',
+          };
+        }
+
+        for (final local in _riwayat) {
+          final id = (local['client_id'] ?? '').toString().trim();
+          if (id.isEmpty) continue;
+          final isPending = _antreanPending.any((p) => p['client_id'] == id);
+          if (isPending || !byId.containsKey(id)) {
+            byId[id] = {
+              ...byId[id] ?? {},
+              ...local,
+              'tanggal': _normalizeTanggal(local['tanggal']),
+              'sync_status': isPending ? 'Pending' : 'Cloud OK',
+            };
+          }
+        }
+
+        final merged = byId.values.toList()
+          ..sort((a, b) => (b['tanggal'] ?? '')
+              .toString()
+              .compareTo((a['tanggal'] ?? '').toString()));
+
+        if (!mounted) return;
+        setState(() {
+          _riwayat = merged;
+        });
+        await _simpanDataLokal();
+      } catch (_) {}
+    }
+
+    Future<void> _handleSimpanStruk(Map<String, dynamic> payload) async {
     final now = DateTime.now();
     final clientId = (payload['client_id'] ?? '').toString().trim().isNotEmpty
         ? payload['client_id'].toString().trim()
